@@ -324,6 +324,9 @@ static volatile int g3x_autocont_session_cancelled = 0;
 extern void TurnOffBackLight(void);
 extern void TurnOnBackLight(void);
 extern int rec_mode_active(void);
+#if defined(__arm__) || defined(__thumb__)
+extern volatile int chdk_started_flag;
+#endif
 
 static volatile int g3x_autocont_confirmed_idle_ready = 0;
 static volatile int g3x_autocont_screen_off_active = 0;
@@ -339,6 +342,15 @@ static volatile unsigned int g3x_autocont_backlight_on_calls = 0U;
 
 static void g3x_autocont_sync_mode_play(void)
 {
+#if defined(__arm__) || defined(__thumb__)
+    /* Preserve PORT-63 startup ordering: do not poll playrec_mode or latch mode_play
+     * from mykbd_task before core_spytask passes spytask_can_start and sets chdk_started_flag.
+     */
+    if (!chdk_started_flag)
+    {
+        return;
+    }
+#endif
     camera_info.state.mode_play = rec_mode_active() ? 0 : 1;
 }
 
