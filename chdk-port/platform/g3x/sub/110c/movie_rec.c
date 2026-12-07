@@ -1,4 +1,34 @@
 #include "conf.h"
+#if defined(G3X_MOVIE_CONTINUATION_REPAIR) && (G3X_MOVIE_CONTINUATION_REPAIR == 1)
+#if !defined(G3X_MOVIE_SCREEN_OFF) || (G3X_MOVIE_SCREEN_OFF != 1) || \
+    !defined(G3X_MOVIE_STANDALONE) || (G3X_MOVIE_STANDALONE != 1) || \
+    !defined(G3X_MOVIE_SESSION_CANCEL) || (G3X_MOVIE_SESSION_CANCEL != 1) || \
+    !defined(G3X_MOVIE_RESTART_BUDGET) || (G3X_MOVIE_RESTART_BUDGET != 1) || \
+    !defined(G3X_MOVIE_NOLIMIT) || (G3X_MOVIE_NOLIMIT != 1) || \
+    !defined(G3X_MOVIE_AUTOCONT) || (G3X_MOVIE_AUTOCONT != 1) || \
+    !defined(G3X_MOVIE_STATUS) || (G3X_MOVIE_STATUS != 1)
+#error G3X_MOVIE_CONTINUATION_REPAIR=1 requires G3X_MOVIE_SCREEN_OFF=1 G3X_MOVIE_STANDALONE=1 G3X_MOVIE_SESSION_CANCEL=1 G3X_MOVIE_RESTART_BUDGET=1 G3X_MOVIE_NOLIMIT=1 G3X_MOVIE_AUTOCONT=1 G3X_MOVIE_STATUS=1
+#endif
+#if defined(G3X_MOVIE_AUTOCONT_UI) && (G3X_MOVIE_AUTOCONT_UI == 1)
+#error G3X_MOVIE_CONTINUATION_REPAIR=1 is incompatible with G3X_MOVIE_AUTOCONT_UI=1
+#endif
+#if (defined(G3X_GUI5) && (G3X_GUI5 == 1)) || \
+    (defined(G3X_GUI_FIX) && (G3X_GUI_FIX == 1)) || \
+    (defined(G3X_GUI_DBUF) && (G3X_GUI_DBUF == 1)) || \
+    (defined(G3X_GUI_NOOVERDRAW) && (G3X_GUI_NOOVERDRAW == 1)) || \
+    (defined(G3X_KBD_CHECK) && (G3X_KBD_CHECK == 1)) || \
+    (defined(G3X_GUI_DIAG) && (G3X_GUI_DIAG == 1)) || \
+    (defined(G3X_GUI_SHADOW2) && (G3X_GUI_SHADOW2 == 1)) || \
+    (defined(G3X_GUI_SYNC) && (G3X_GUI_SYNC == 1)) || \
+    (defined(G3X_GUI_MENU) && (G3X_GUI_MENU == 1)) || \
+    (defined(G3X_GUI_RESTORE2) && (G3X_GUI_RESTORE2 == 1)) || \
+    (defined(G3X_PLAYBACK_MENU) && (G3X_PLAYBACK_MENU == 1))
+#error G3X_MOVIE_CONTINUATION_REPAIR=1 is incompatible with GUI/menu flags
+#endif
+#if defined(G3X_CONF_SAVE) && (G3X_CONF_SAVE == 1)
+#error G3X_MOVIE_CONTINUATION_REPAIR=1 is incompatible with G3X_CONF_SAVE=1
+#endif
+#endif
 #if defined(G3X_MOVIE_SCREEN_OFF) && (G3X_MOVIE_SCREEN_OFF == 1)
 #if !defined(G3X_MOVIE_STANDALONE) || (G3X_MOVIE_STANDALONE != 1) || \
     !defined(G3X_MOVIE_SESSION_CANCEL) || (G3X_MOVIE_SESSION_CANCEL != 1) || \
@@ -324,6 +354,11 @@ static volatile int g3x_autocont_session_cancelled = 0;
 extern void TurnOffBackLight(void);
 extern void TurnOnBackLight(void);
 extern int rec_mode_active(void);
+#if defined(G3X_MOVIE_CONTINUATION_REPAIR) && (G3X_MOVIE_CONTINUATION_REPAIR == 1)
+#if defined(__arm__) || defined(__thumb__)
+extern volatile int chdk_started_flag;
+#endif
+#endif
 
 static volatile int g3x_autocont_confirmed_idle_ready = 0;
 static volatile int g3x_autocont_screen_off_active = 0;
@@ -339,6 +374,17 @@ static volatile unsigned int g3x_autocont_backlight_on_calls = 0U;
 
 static void g3x_autocont_sync_mode_play(void)
 {
+#if defined(G3X_MOVIE_CONTINUATION_REPAIR) && (G3X_MOVIE_CONTINUATION_REPAIR == 1)
+#if defined(__arm__) || defined(__thumb__)
+    /* Preserve PORT-63 startup ordering: do not poll playrec_mode or latch mode_play
+     * from mykbd_task before core_spytask passes spytask_can_start and sets chdk_started_flag.
+     */
+    if (!chdk_started_flag)
+    {
+        return;
+    }
+#endif
+#endif
     camera_info.state.mode_play = rec_mode_active() ? 0 : 1;
 }
 
